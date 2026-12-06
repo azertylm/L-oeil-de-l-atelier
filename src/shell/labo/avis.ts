@@ -4,6 +4,7 @@
  * applications. Tout texte passe par `nettoyerTexte` ; le contexte technique par `contexteTechnique`.
  * Hors du Laboratoire, aucune requête n'est faite.
  */
+import { memoriserAvisEnvoye } from '../octet/etat';
 import { contexteTechnique, nettoyerTexte, surLeLaboratoire } from './confidentialite';
 import { incidentRecent } from '../ia/routeurByok';
 
@@ -16,6 +17,7 @@ export interface TicketOuvert {
   comment: string;
   upvotes: number;
   status: string;
+  timestamp?: string;
 }
 
 export interface NouvelAvis {
@@ -34,6 +36,10 @@ export interface NouvelAvis {
   declencheur?: string;
   /** Champ piège invisible : un humain le laisse vide. */
   site_web?: string;
+  /** Puces rapides choisies (tiroir « Donner mon avis en 10 secondes ») : liste blanche côté serveur, champ additif. */
+  tags?: string[];
+  /** Pseudo facultatif (Tableau d'Honneur si l'avis déclenche une amélioration). */
+  pseudo?: string;
 }
 
 async function appeler<T>(corps: Record<string, unknown>): Promise<T> {
@@ -49,7 +55,7 @@ async function appeler<T>(corps: Record<string, unknown>): Promise<T> {
 
 export async function envoyerAvisLabo(avis: NouvelAvis): Promise<{ ok: true; id: string }> {
   if (!surLeLaboratoire()) throw new Error('Les avis se donnent sur alphabette.eu.');
-  return appeler({
+  const reponse = await appeler<{ ok: true; id: string }>({
     action: 'avis',
     ...avis,
     comment: nettoyerTexte(avis.comment, 1000),
@@ -58,6 +64,9 @@ export async function envoyerAvisLabo(avis: NouvelAvis): Promise<{ ok: true; id:
     // Panne, quota ou clé refusée chez un fournisseur d'IA juste avant : « Incident API Tiers », pas un bug.
     incident_api: avis.category === 'Bug' ? incidentRecent() ?? undefined : undefined,
   });
+  // Octet pourra dire à la personne quand son avis aboutit à une amélioration (mémoire locale à ce navigateur).
+  memoriserAvisEnvoye(reponse.id, avis.app_id || avis.chemin || '');
+  return reponse;
 }
 
 export async function soutenirTicket(id: string): Promise<{ ok: true; upvotes: number }> {

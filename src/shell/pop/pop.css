@@ -14,6 +14,8 @@
  *  · Mode Calme (`html[data-calme]`, `body.calm-mode`), Mode simple et `prefers-reduced-motion`
  *    coupent instantanément tout l'animé, sans toucher aux couleurs, aux contrastes ni au BIG.
  */
+@import './barres.css';
+
 
 /* ============================== Jetons des univers ============================== */
 

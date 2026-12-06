@@ -14,6 +14,8 @@ const EN: Record<string, string> = {
   'S’abonner': 'Subscribe',
   'Mon inscription': 'My membership',
   'Faire un don': 'Donate',
+  'Afficher Octet': 'Show Octet',
+  'Masquer Octet': 'Hide Octet',
   'Passer en mode nuit': 'Switch to night mode',
   'Passer en mode jour': 'Switch to day mode',
   'Lire à voix haute': 'Read aloud',
@@ -39,8 +41,9 @@ const EN: Record<string, string> = {
   'Fermer': 'Close',
   'Noter cette appli': 'Rate this app',
   'Signaler un problème / abus': 'Report a problem / abuse',
-  'Publier une appli (Gagnez 10 €/an)': 'Publish an app (Earn €10/year)',
+  'Publier une appli': 'Publish an app',
   'Inviter un ami': 'Invite a friend',
+  'Partager cette appli': 'Share this app',
   'Mode Calme': 'Calm mode',
 };
 

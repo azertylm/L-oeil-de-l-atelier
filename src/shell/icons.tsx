@@ -123,6 +123,15 @@ export const IconShield = (p: IconProps) => (
   </svg>
 );
 
+export const IconPartager = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="18" cy="5" r="3" />
+    <circle cx="6" cy="12" r="3" />
+    <circle cx="18" cy="19" r="3" />
+    <path d="M8.6 10.5 15.4 6.5M8.6 13.5l6.8 4" />
+  </svg>
+);
+
 export const IconCopy = (p: IconProps) => (
   <svg {...base(p)}>
     <rect x="9" y="9" width="11" height="11" rx="2" />

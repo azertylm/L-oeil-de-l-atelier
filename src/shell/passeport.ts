@@ -24,7 +24,7 @@ export interface EtapeIA { fournisseur: string; cle: string; modele?: string; ur
 
 export interface Passeport {
   v: number;
-  prefs: Pick<Prefs, 'theme' | 'density' | 'lang' | 'simple' | 'calme' | 'favoris'>;
+  prefs: Pick<Prefs, 'theme' | 'density' | 'lang' | 'simple' | 'calme' | 'favoris' | 'octet'>;
   codex?: boolean;
   /** Clés BYOK : présentes seulement si l'utilisateur l'a demandé. */
   ia?: EtapeIA[];
@@ -96,6 +96,7 @@ export function nettoyerPasseport(brut: unknown): Passeport {
   if (p.lang === 'fr' || p.lang === 'en') prefs.lang = p.lang;
   if (typeof p.simple === 'boolean') prefs.simple = p.simple;
   if (typeof p.calme === 'boolean') prefs.calme = p.calme;
+  if (p.octet === 'actif' || p.octet === 'pause' || p.octet === 'masque') prefs.octet = p.octet;
   if (Array.isArray(p.favoris)) prefs.favoris = p.favoris.filter((x): x is string => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)).slice(0, 5);
   const sortie: Passeport = { v: VERSION_PASSEPORT, prefs };
   if (typeof b.codex === 'boolean') sortie.codex = b.codex;
@@ -119,7 +120,7 @@ export function collecterPasseport(opts: { avecCles?: boolean } = {}): Passeport
   const p = lirePrefs();
   const passeport: Passeport = {
     v: VERSION_PASSEPORT,
-    prefs: { theme: p.theme, density: p.density, lang: p.lang, simple: p.simple, calme: p.calme, favoris: p.favoris?.slice(0, 5) },
+    prefs: { theme: p.theme, density: p.density, lang: p.lang, simple: p.simple, calme: p.calme, favoris: p.favoris?.slice(0, 5), octet: p.octet },
   };
   const codex = lireLocal(CLE_CODEX);
   if (codex === 'oui' || codex === 'non') passeport.codex = codex === 'oui';

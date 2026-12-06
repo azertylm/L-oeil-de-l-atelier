@@ -1,0 +1,3 @@
+/* Alphabette UI : jetons + composants, en une seule feuille (distribuée dans public/assets/alphabette-ui.css). */
+@import './tokens.css';
+@import './ui.css';

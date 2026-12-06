@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { AppHeader } from './AppHeader';
 import { EcosystemBar } from './EcosystemBar';
 import { InfoBulle } from './InfoBulle';
 import { installerAudioAlphabette } from './audio/passerelle';
+import { demarrerPasseport } from './coffre-demarrage';
 import { installerEffets, poserCategorie } from './pop/effets';
+import { appliquerCouleursBarre } from './ui/barreCouleur';
 import { plateforme, useFavoris, useModeCalme, useInstallation, useLangue, useLectureVocale, useModeSimple, useNouveautes } from './outils';
 import { demarrerVotes, type ControleVotes } from './labo/votes';
 import { loadEcosystemRegistry, synchroniserSites, type EcosystemApp, type RegistreApps } from './apps';
@@ -13,7 +15,11 @@ import { PanneauShell, infosPanneau } from './panels';
 import { ShellOverlay } from './ShellOverlay';
 import { installerMasquageDefilement } from './masquage';
 import { PanneauDebugLocal } from './DebugLocal';
-import { surLeLaboratoire } from './labo/confidentialite';
+import { OctetGuide } from './octet/OctetGuide';
+import { cheminCourant, surLeLaboratoire } from './labo/confidentialite';
+import { libererBasEcran } from './labo/basLibre';
+import { surveillerUtilisation } from './labo/retourTest';
+import { ouvrirTiroirAvis } from './labo/tiroirAvis';
 import {
   FALLBACK_CONFIG,
   HUB_URL,
@@ -50,6 +56,8 @@ export interface AppShellProps {
   onOpenApiKeys?: () => void;
   /** Remplace l'ouverture par défaut du paiement. */
   onOpenPayment?: (target: 'app' | 'ecosystem') => void;
+  /** Octet, le compagnon d'aide (accueil, aide vocale, suivi des retours). Actif par défaut ; la personne peut le mettre en pause ou le masquer. */
+  octet?: boolean;
   /** Contenu de l'application. */
   children?: ReactNode;
 }
@@ -73,6 +81,9 @@ const openInNewTab = (url: string) => {
  *
  * La palette s'adapte automatiquement à `app.accent`, la couleur d'identité du site.
  */
+/** useLayoutEffect côté navigateur (couleurs posées avant l'affichage, sans éclair), useEffect au rendu serveur. */
+const useIsoLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
+
 export function AppShell({
   app,
   sites = DEFAULT_SITES,
@@ -86,6 +97,7 @@ export function AppShell({
   onOpenAccount,
   onOpenApiKeys,
   onOpenPayment,
+  octet = true,
   children,
 }: AppShellProps) {
   const { theme, setTheme, toggleTheme } = useTheme(initialTheme);
@@ -109,12 +121,23 @@ export function AppShell({
   }, [voteId]);
   const lecture = useLectureVocale(langue);
   useEffect(() => installerAudioAlphabette(), []);
+  // Passeport : réglages (thème, BIG, contraste, voix, clé API) retrouvés d'une appli et d'un appareil à l'autre ; sans effet sans code Passeport.
+  useEffect(() => demarrerPasseport(), []);
   // Design Pop / Néon : univers .eu/.fr, Mode Calme, cartes 3D, ripple (rien de visible au démarrage).
   useEffect(() => installerEffets(), []);
   useEffect(() => poserCategorie(app.categorie), [app.categorie]);
+  // Couleur d'identité : la double barre prend la couleur de l'application (jour/Onyx, .fr/.eu, WCAG AAA) et la barre système d'Android la suit.
+  useIsoLayoutEffect(() => appliquerCouleursBarre(app.accent ?? '#2563eb'), [app.accent]);
   // Règle d'or 2 : en descendant dans le contenu, la double barre (et la Météo du Labo) se masque ; elle revient dès qu'on remonte.
   // Réservé à alphabette.eu (la vitrine .fr garde sa présentation) ; le Mode Calme ne change rien : c'est déjà plus calme.
   useEffect(() => (surLeLaboratoire() ? installerMasquageDefilement() : undefined), []);
+  // alphabette.eu : bas d'écran libre (⚙ Confort et Pause / Masquer d'Octet passent dans le menu « … »).
+  useEffect(() => { libererBasEcran(); }, []);
+  // Bulle d'Octet après 45 s d'utilisation (une seule fois par appli ; les applis de créateurs ont déjà leur bandeau d'avis).
+  useEffect(() => {
+    if (!surLeLaboratoire() || app.voteId || app.key === 'alphabette') return undefined;
+    return surveillerUtilisation({ appId: app.key, nom: app.name, chemin: cheminCourant() });
+  }, [app.key, app.name, app.voteId]);
   const installation = useInstallation();
   const [remoteConfig, setRemoteConfig] = useState<ShellConfig>(config ?? FALLBACK_CONFIG);
   const [panel, setPanel] = useState<ShellPanelId | null>(null);
@@ -261,6 +284,8 @@ export function AppShell({
       lecture,
       installation: { installee: installation.installee, directe: installation.directe, installer: installation.installer, plateforme: plateforme() },
       donnerAvis: () => {
+        // Sur alphabette.eu : tiroir « Donner mon avis en 10 secondes » ; ailleurs, repli sur l'e-mail.
+        if (surLeLaboratoire()) { ouvrirTiroirAvis({ appId: app.key, nom: app.name, chemin: cheminCourant() }); return; }
         const objet = encodeURIComponent(`Avis sur ${app.name}`);
         const corps = encodeURIComponent(`Bonjour,\n\nMon avis sur ${app.name} :\n\n\n(Page : ${location.href})`);
         window.location.href = `mailto:contact@alphabette.fr?subject=${objet}&body=${corps}`;
@@ -340,6 +365,8 @@ export function AppShell({
         </footer>
 
         <PanneauDebugLocal />
+
+        {octet && <OctetGuide appCle={app.key} apps={apps} />}
 
         {isImmersion && (
           <button type="button" className="ab-sortie-immersion" onClick={toggleFullscreen}>

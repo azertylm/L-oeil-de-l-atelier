@@ -1,3 +1,7 @@
+import { basculerAffichageOctet } from './octet/dock';
+import { lireMode as lireModeOctet, octetMasquableIci } from './octet/etat';
+import { surLeLaboratoire } from './labo/confidentialite';
+import { basculerMasqueOctet, basculerPauseOctet, confortDisponible, octetEnPause, octetMasque, octetReglable, ouvrirConfort } from './labo/basLibre';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import type { AlphaAppConfig } from './config';
@@ -5,6 +9,7 @@ import { DENSITY_LABELS, DENSITY_ORDER, appliquerThemeAuDocument } from './hooks
 import { vagueTheme } from './pop/effets';
 import { useShell } from './ShellContext';
 import { IconeAudio } from './audio/BoutonEcouter';
+import { IconPartager } from './icons';
 
 interface AppHeaderProps {
   app: AlphaAppConfig;
@@ -94,6 +99,16 @@ export function AppHeader({ app, onToggleNav }: AppHeaderProps) {
 
         <button
           type="button"
+          className="ab-pico ab-pico--partage"
+          onClick={() => sh.openPanel('partager')}
+          data-ab-tip={t('Partager cette appli')}
+          aria-label={t('Partager cette appli')}
+        >
+          <IconPartager width={18} height={18} />
+        </button>
+
+        <button
+          type="button"
           className="ab-pico ab-pico--big"
           onClick={sh.cycleDensity}
           data-ab-tip={tailleTexte}
@@ -162,9 +177,18 @@ export function AppHeader({ app, onToggleNav }: AppHeaderProps) {
             {entree('💬', t('Donner mon avis'), sh.donnerAvis)}
             {sh.noter && entree('★', t('Noter cette appli'), sh.noter)}
             {entree('🚩', t('Signaler un problème / abus'), () => sh.openPanel('signaler'))}
-            {entree('🛠️', t('Publier une appli (Gagnez 10 €/an)'), () => sh.openPanel('publier'))}
+            {entree('🛠️', t('Publier une appli'), () => sh.openPanel('publier'))}
             {entree('🎁', t('Inviter un ami'), () => sh.openPanel('inviter'))}
             {entree('🕊️', t('Mode Calme'), sh.basculerCalme, sh.calme)}
+            {surLeLaboratoire() && confortDisponible() && entree('⚙️', t('Réglages et confort'), ouvrirConfort)}
+            {surLeLaboratoire() && octetReglable() ? (
+              <>
+                {entree('⏸️', octetEnPause() ? t('Octet : reprendre') : t('Octet : pause'), basculerPauseOctet, octetEnPause())}
+                {entree('👁️', octetMasque() ? t('Afficher Octet') : t('Masquer Octet'), basculerMasqueOctet, octetMasque())}
+              </>
+            ) : octetMasquableIci() && (
+              entree('👁️', lireModeOctet() === 'masque' ? t('Afficher Octet') : t('Masquer Octet'), basculerAffichageOctet)
+            )}
             {entree('🖨️', t('Imprimer'), sh.imprimer)}
             {entree('🌍', t('Langue'), () => sh.openPanel('langue'))}
             {entree('👤', t('Mon compte'), sh.openAccount)}

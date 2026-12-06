@@ -16,6 +16,8 @@ export interface Prefs {
   simple?: boolean;
   /** Mode Calme : aucune animation, aucun bandeau, rien qui s'ouvre tout seul. */
   calme?: boolean;
+  /** Octet, le compagnon d'aide : actif, en pause (aucun message spontané) ou masqué. Voyage avec le Passeport. */
+  octet?: 'actif' | 'pause' | 'masque';
   /** Applications épinglées dans la barre (3 au maximum). */
   favoris?: string[];
   /** Nouveautés déjà vues. */

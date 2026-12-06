@@ -50,12 +50,18 @@ export {
   loadShellConfig,
   resolveHubUrl,
   resolveAppsHubUrl,
+  GRATUIT_JUSQU_AU,
   isLocalDev,
   hasEnvHubUrl,
   type ShellConfig,
   type ShellPromotion,
   type ShellDonation,
 } from './pricing';
+export {
+  OFFRES, ENGAGEMENTS, LICENCES, OPTIONS_A_LA_CARTE, CONTACT_OFFRES, ADRESSE_RESEAU, PRIX_CONFORT_CENTIMES,
+  optionsActives, lienDevis, etatAcces, lancementEnCours,
+  type Offre, type IdOffre, type StatutOffre, type CibleOffre, type OptionCarte, type LicenceStructure, type EtatAcces,
+} from './offres';
 export { DEFAULT_SITES, DEFAULT_SITES_VISIBLE } from './sites';
 export {
   DEFAULT_ACCENT,
@@ -65,6 +71,12 @@ export {
   type ShellPanelId,
 } from './config';
 export { lirePrefs, ecrirePrefs, type Prefs } from './prefs';
+export {
+  genererCode, formaterCode, normaliserCode, deriverCles, chiffrerContenu, dechiffrerContenu, versContenu, depuisContenu, fusionner,
+  nettoyerReglages, collecterReglages, appliquerReglages, synchroniser, synchroniserCetAppareil, rejoindreCoffre, supprimerCoffre,
+  codeLocal, memoriserCode, oublierCode, VERSION_COFFRE, type Reglages, type Contenu, type ResultatSynchro,
+} from './coffre';
+export { demarrerPasseport, installerStyleContraste, lireStatut, origineService, EVENEMENT_PASSEPORT, type StatutPasseport } from './coffre-demarrage';
 export { type Langue } from './libelles';
 export {
   lireMembre,
@@ -85,6 +97,7 @@ export { similarite, doublonsProbables, normaliser } from './labo/similarite';
 export { AppIsolee, SANDBOX_CREATEUR, CSP_SANDBOX_CREATEUR, type AppIsoleeProps } from './labo/AppIsolee';
 export { demarrerVotes, envoyerSignalement, ouvrirSignalement, messageErreurAvis, MesureUsage, TAGS_AVIS, MOTIFS_SIGNALEMENT, COMMENTAIRE_MAX, DELAI_USAGE_ACTIF_MS, type OptionsVotes, type ControleVotes, type EtatAvis } from './labo/votes';
 export { ABTestToggle, useABTest, appDepuisAdresse, type ABTestToggleProps, type VarianteAB } from './labo/ABTestToggle';
+export { ouvrirTiroirAvis, installerTiroirAvis, categorieDepuisPuces, composerCommentaire, NOTES as NOTES_RAPIDES, PUCES as PUCES_RAPIDES, type CibleAvis } from './labo/tiroirAvis';
 export { useVoiceFeedback, BoutonMicro, moteurDisponible, type Voix, type MoteurVocal, type EtatVocal } from './labo/useVoiceFeedback';
 export { structurerAvisVocal, categorieDuType, type AvisVocal, type TypeAvisVocal } from './labo/structurerAvisVocal';
 export { InteractiveSpotlight, MicroTuto, useMicroTuto, type EtapeSpotlight, type InteractiveSpotlightProps, type TutoAgent } from './labo/InteractiveSpotlight';
@@ -129,3 +142,12 @@ export { NutriBadge, NutriFiche, useNutri, chargerNutri, resultatPour, constatsD
 export { ReglagesLabo } from './ReglagesLabo';
 export { guideIaNonConfiguree, iaConfiguree, estCleManquante, useIaConfiguree, EncartIaNonConfiguree, ADRESSE_CLES_MISTRAL } from './guideIA';
 export { PanneauDebugLocal } from './DebugLocal';
+
+// Octet : compagnon d'aide de l'écosystème (accueil, aide vocale et simplifiée, suivi des retours, orientation douce).
+export * from './octet/index';
+
+// Alphabette UI : socle d'interface WCAG AAA (composants, chartes .fr/.eu, clair/Onyx, dictée et lecture).
+export * from './ui/index';
+
+export { libererBasEcran } from './labo/basLibre';
+export { noterTest, installerRetourTest, surveillerUtilisation } from './labo/retourTest';

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ecrirePrefs, lirePrefs } from './prefs';
+import { EVENEMENT_PASSEPORT } from './coffre-demarrage';
 
 /** Thème de l'interface : « jour » (clair) ou « nuit » (sombre). */
 export type ShellTheme = 'jour' | 'nuit';
@@ -73,6 +74,13 @@ export function useTheme(initial?: ShellTheme) {
     appliquerThemeAuDocument(theme);
   }, [theme]);
 
+  // Passeport : un thème retrouvé depuis un autre appareil s'applique sans recharger la page.
+  useEffect(() => {
+    const surPasseport = () => { const t = lirePrefs().theme; if (t === 'jour' || t === 'nuit') setThemeState(t); };
+    window.addEventListener(EVENEMENT_PASSEPORT, surPasseport);
+    return () => window.removeEventListener(EVENEMENT_PASSEPORT, surPasseport);
+  }, []);
+
   const setTheme = useCallback((next: ShellTheme) => {
     setThemeState(next);
     writeStored(THEME_KEY, next);
@@ -103,6 +111,13 @@ export function useDensity(initial: ShellDensity = 'normal') {
   useEffect(() => {
     appliquerDensiteAuDocument(density);
   }, [density]);
+
+  // Passeport : une taille de texte (BIG) retrouvée depuis un autre appareil s'applique sans recharger la page.
+  useEffect(() => {
+    const surPasseport = () => { const d = lirePrefs().density; if (d && DENSITY_ORDER.includes(d)) setDensityState(d); };
+    window.addEventListener(EVENEMENT_PASSEPORT, surPasseport);
+    return () => window.removeEventListener(EVENEMENT_PASSEPORT, surPasseport);
+  }, []);
 
   const setDensity = useCallback((next: ShellDensity) => {
     setDensityState(next);

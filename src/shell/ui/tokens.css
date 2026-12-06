@@ -1,0 +1,110 @@
+/*
+ * Alphabette UI — jetons de couleur, de taille et de forme (WCAG AAA).
+ *
+ * Trois chartes (neutre, fr, eu) × deux modes (clair vibrant, sombre « Onyx »).
+ * Le mode est celui de la base commune : <html data-ab-theme="jour|nuit"> (nuit = Onyx).
+ * La charte se pose sur <html data-abui-charte="fr|eu"> ; sans attribut, charte neutre.
+ * Chaque paire texte/fond fait au moins 7:1 ; bordures et anneau de focus au moins 3:1 (tests/ui).
+ * Une couleur de plus ou de moins ? Modifier ce fichier, puis `bun run test:ui` refuse tout contraste insuffisant.
+ */
+
+/* ---- Charte neutre · clair vibrant ---- */
+:root {
+  --abui-fond: #fbfbff;
+  --abui-surface: #ffffff;
+  --abui-encre: #0b1020;
+  --abui-doux: #3b4256;
+  --abui-trait: #6b7186;
+  --abui-accent: #2b2bd9;
+  --abui-sur-accent: #ffffff;
+  --abui-lien: #2323c0;
+  --abui-focus: #b34700;
+  --abui-danger: #a10025;
+  --abui-succes: #0a5c27;
+  --abui-police: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  /* Taille et forme : généreuses par défaut (seniors, enfants, doigts sur téléphone). */
+  --abui-cible: 48px;
+  --abui-rayon: 14px;
+  --abui-espace: 12px;
+  --abui-texte: 1.0625rem;
+  --abui-interligne: 1.6;
+  --abui-anneau: 3px;
+}
+
+/* ---- Charte neutre · Onyx ---- */
+html[data-ab-theme='nuit'] {
+  --abui-fond: #0a0a0d;
+  --abui-surface: #15151c;
+  --abui-encre: #f6f6fb;
+  --abui-doux: #c6c9d8;
+  --abui-trait: #8a8fa6;
+  --abui-accent: #aab4ff;
+  --abui-sur-accent: #0a0a0d;
+  --abui-lien: #b9c1ff;
+  --abui-focus: #ffd166;
+  --abui-danger: #ff9fae;
+  --abui-succes: #86e6a6;
+}
+
+/* ---- Charte .fr (La Vitrine) · crème soutenue et pétrole profond (exposition basse) ---- */
+html[data-abui-charte='fr'] {
+  --abui-fond: #e4dcc0;
+  --abui-surface: #efe8d0;
+  --abui-encre: #12201e;
+  --abui-doux: #1f3a36;
+  --abui-trait: #4e6a64;
+  --abui-accent: #0a4a44;
+  --abui-sur-accent: #ffffff;
+  --abui-lien: #0a4a44;
+  --abui-focus: #7a2e00;
+  --abui-danger: #7d1818;
+  --abui-succes: #14451e;
+  --abui-police: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+html[data-abui-charte='fr'][data-ab-theme='nuit'] {
+  --abui-fond: #0b1211;
+  --abui-surface: #121c1b;
+  --abui-encre: #e9f4f1;
+  --abui-doux: #bcd3ce;
+  --abui-trait: #6f8f88;
+  --abui-accent: #7fd1c6;
+  --abui-sur-accent: #0b1211;
+  --abui-lien: #7fd1c6;
+  --abui-focus: #ffd98a;
+  --abui-danger: #ffb4b4;
+  --abui-succes: #9be3a8;
+}
+
+/* ---- Charte .eu (Le Laboratoire) · ivoire lumineux et pétrole (même famille que .fr, exposition relevée : plus clair que .fr) ---- */
+html[data-abui-charte='eu'] {
+  --abui-fond: #fbf8ec;
+  --abui-surface: #ffffff;
+  --abui-encre: #14282a;
+  --abui-doux: #264543;
+  --abui-trait: #58766f;
+  --abui-accent: #0c5a51;
+  --abui-sur-accent: #ffffff;
+  --abui-lien: #0c5a51;
+  --abui-focus: #7a2e00;
+  --abui-danger: #8f1d1d;
+  --abui-succes: #1a5026;
+  --abui-police: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, 'Times New Roman', serif;
+}
+html[data-abui-charte='eu'][data-ab-theme='nuit'] {
+  --abui-fond: #1a2625;
+  --abui-surface: #243331;
+  --abui-encre: #f0f8f6;
+  --abui-doux: #c8dcd8;
+  --abui-trait: #84a39c;
+  --abui-accent: #9fe0d6;
+  --abui-sur-accent: #12201e;
+  --abui-lien: #9fe0d6;
+  --abui-focus: #ffe08a;
+  --abui-danger: #ffbcbc;
+  --abui-succes: #a9e5ad;
+}
+
+/* ---- Zones tactiles : BIG et Mode simple les agrandissent encore ---- */
+html[data-ab-density='large'] { --abui-cible: 56px; --abui-espace: 14px; }
+html[data-ab-density='xlarge'] { --abui-cible: 64px; --abui-espace: 16px; --abui-rayon: 18px; }
+html[data-ab-simple='1'], html[data-ab-simple='true'] { --abui-cible: 60px; --abui-texte: 1.25rem; }

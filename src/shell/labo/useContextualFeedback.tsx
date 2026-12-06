@@ -11,6 +11,7 @@
  * par visite ; jamais pendant la saisie ; fermeture en un geste (✕, Échap) ; la carte disparaît
  * seule après 25 s sans réponse. Le texte passe par le filtre de confidentialité avant l'envoi.
  */
+import { signalerTacheTerminee } from '../octet/dock';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { envoyerAvisLabo } from './avis';
 import { cheminCourant, surLeLaboratoire } from './confidentialite';
@@ -63,6 +64,7 @@ export function useContextualFeedback(actionName: string, options: OptionsSondag
   const cle = `${cheminCourant()}|${actionName}`;
 
   const declencher = useCallback(() => {
+    signalerTacheTerminee(); // Octet peut alors suggérer une autre application (au plus tous les 3 jours).
     if (!surLeLaboratoire() || dejaDemande(cle, intervalleJours)) return;
     window.clearTimeout(minuterie.current);
     const essayer = (restant: number) => {

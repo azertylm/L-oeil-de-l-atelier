@@ -6,8 +6,10 @@ import { MOTIFS_SIGNALEMENT, envoyerSignalement } from './labo/votes';
 import { useShell } from './ShellContext';
 import type { EcosystemApp } from './apps';
 import type { AlphaAppConfig, ShellStatus } from './config';
-import { IconCheck, IconCopy, IconExternal, IconHeart, IconShield, IconSparkles, IconStar } from './icons';
+import { IconCheck, IconCopy, IconExternal, IconHeart, IconPartager, IconShield, IconSparkles, IconStar } from './icons';
 import type { ShellConfig, ShellDonation } from './pricing';
+import { GRATUIT_JUSQU_AU } from './pricing';
+import { ADRESSE_RESEAU, CONTACT_OFFRES, ENGAGEMENTS, LICENCES, OFFRES, etatAcces, lienDevis, type Offre } from './offres';
 
 /**
  * Les cinq panneaux que la base sait ouvrir par-dessus le contenu.
@@ -20,15 +22,16 @@ import type { ShellPanelId } from './config';
 export const SHELL_PANELS: Record<ShellPanelId, { titre: string; sousTitre: string; icone: ReactNode }> = {
   compte: { titre: 'Mon inscription alphabette', sousTitre: 'Gratuite avec un code d’invitation, pour toutes les applications', icone: '👤' },
   cles: { titre: 'Clé d’API — IA souveraine', sousTitre: 'Mistral AI, hébergé en France', icone: '🔑' },
-  pass: { titre: 'L’abonnement alphabette', sousTitre: 'Débloquer les applications', icone: '⭐' },
+  pass: { titre: 'Nos offres', sousTitre: 'Quatre façons d’utiliser alphabette, sans publicité', icone: '⭐' },
   sites: { titre: 'Les applications de l’écosystème', sousTitre: 'Registre central alphabette.fr', icone: '🧭' },
   dons: { titre: 'Soutenir alphabette.fr', sousTitre: 'Sans publicité, sans revente de données', icone: '♥' },
   nouveautes: { titre: 'Les nouveautés', sousTitre: 'Les dernières applications et les derniers jeux', icone: '🆕' },
   langue: { titre: 'Langue', sousTitre: 'Français ou English', icone: '🌍' },
   installer: { titre: 'Installer sur mon téléphone', sousTitre: 'L’appli à portée de doigt, sans magasin d’applications', icone: '📲' },
   signaler: { titre: 'Signaler un problème ou un abus', sousTitre: 'Nous lisons chaque signalement sans délai', icone: '🚩' },
-  publier: { titre: 'Publier une appli', sousTitre: 'En 60 secondes · gagnez 10 € par an et par abonnement', icone: '🛠️' },
+  publier: { titre: 'Publier une appli', sousTitre: 'En 60 secondes · gratuit, partage des revenus prévu (paiement en ligne pas encore ouvert)', icone: '🛠️' },
   inviter: { titre: 'Inviter un ami', sousTitre: 'Un lien à partager, rien d’autre', icone: '🎁' },
+  partager: { titre: 'Partager cette appli', sousTitre: 'Un lien à envoyer, sans compte ni suivi', icone: '🔗' },
 };
 
 /**
@@ -161,6 +164,7 @@ function PanneauCompte({ apps, ouvrir, basculer }: PanneauProps) {
           <p>
             <strong>{LIBELLE_ROLE[membre.role] ?? 'Inscrit(e)'}</strong>
             {membre.depuis ? <> · inscrit(e) le {dateLisible(membre.depuis)}</> : null}
+            {membre.jusquau ? <> · accès offert jusqu’au {dateLisible(membre.jusquau)}</> : null}
           </p>
           <p>
             Inscription gratuite, sur invitation : toutes les applications alphabette vous reconnaissent sur cet
@@ -297,13 +301,10 @@ function PanneauGratuit({ app, config, apps, hubUrl, ouvrir, basculer }: Panneau
           {gratuites > 0 && (
             <>
               <strong>{gratuites}</strong> application{gratuites > 1 ? 's' : ''} de l’écosystème{' '}
-              {gratuites > 1 ? 'sont gratuites' : 'est gratuite'} — tu peux les ouvrir sans rien payer. Les autres se
-              débloquent avec le Pass :{' '}
+              {gratuites > 1 ? 'sont gratuites' : 'est gratuite'} — tu peux les ouvrir sans rien payer.{' '}
             </>
           )}
-          {gratuites === 0 && <>Les autres applications se débloquent avec le Pass : </>}
-          <strong>{euros(config.perAppPerYear)} / an</strong> par application, dont 10 € pour son créateur. C’est ce qui
-          finance, entre autres, les applications gratuites comme celle-ci.
+          Tout est gratuit jusqu’au {GRATUIT_JUSQU_AU.libelle}.
         </p>
         <p className="ab-note">
           Les prix viennent du hub (<code>/api/config.json</code>) et les applications gratuites du registre
@@ -325,103 +326,176 @@ export function paiementOuvert(lien: string | undefined): boolean {
 
 /** Page des offres du Laboratoire : Pass Cadeau (carte imprimable), Pass Découverte 48 h, code cadeau. */
 const LIEN_CADEAU = 'https://alphabette.eu/pass/#cadeau';
+const ADRESSE_PASS = 'https://alphabette.eu/pass/';
+/**
+ * Service unique des paiements (`serveur/php/paiement.php`, publié sur alphabette.eu). Il dit si le Pass est
+ * réellement en vente (`ouvert.pass_app` : clé Stripe posée, lien valide, offre de lancement terminée) et quelles
+ * applications il couvre. Le shell ne lit plus aucun lien Stripe lui-même : un seul endroit pour les liens
+ * (`data/paiements.json`), et chaque achat passe par une commande suivie et vérifiée par le serveur.
+ */
+const API_PAIEMENT = 'https://alphabette.eu/api/paiement.php';
 
+/** Adresse d'achat du Pass pour cette application : la page /pass/ la présélectionne, puis commande via paiement.php. */
+export function lienAchatPass(appKey: string | undefined): string {
+  return appKey ? `${ADRESSE_PASS}?app=${encodeURIComponent(appKey)}` : ADRESSE_PASS;
+}
+
+/** Ce que paiement.php?etat publie (sans aucune clé). */
+interface EtatPaiement {
+  ouvert?: Record<string, boolean>;
+  applis_pass?: Record<string, string>;
+}
+
+/** Interroge paiement.php une fois à l'ouverture du panneau. En cas d'échec : paiement considéré comme fermé. */
+function useEtatPaiement(): EtatPaiement | null {
+  const [etat, setEtat] = useState<EtatPaiement | null>(null);
+  useEffect(() => {
+    let actif = true;
+    fetch(`${API_PAIEMENT}?etat`, { headers: { Accept: 'application/json' }, credentials: 'omit' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (actif) setEtat(d && typeof d === 'object' ? (d as EtatPaiement) : null); })
+      .catch(() => { if (actif) setEtat(null); });
+    return () => { actif = false; };
+  }, []);
+  return etat;
+}
+
+/**
+ * Pass actif sur cet appareil pour CETTE application (même stockage que /pass/ de alphabette.eu) :
+ * fin en millisecondes, ou null. Un Pass est pris pour une application : celui d'une autre appli ne compte pas.
+ */
+function finPassLocal(appKey?: string): number | null {
+  try {
+    // Copie locale d'abord ; sinon le cookie ab_pass de tout le domaine (applis en sous-domaine de
+    // alphabette.fr / alphabette.eu), posé par /sso/ ou /pass/ après vérification du jeton par paiement.php.
+    let p = JSON.parse(localStorage.getItem('alphabette_pass') || 'null');
+    if (!p) {
+      const c = document.cookie.match(/(?:^|; )ab_pass=([^;]*)/);
+      p = c ? JSON.parse(decodeURIComponent(c[1])) : null;
+    }
+    if (!p || typeof p.fin !== 'number' || p.fin <= Date.now()) return null;
+    return !p.app || !appKey || p.app === appKey ? p.fin : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Page des offres : quatre façons d'utiliser alphabette, toutes sans publicité (catalogue : `offres.ts`).
+ * Sans dark pattern : aucune case pré-cochée, aucun compte à rebours, aucun bouton de paiement tant que le
+ * paiement n'est pas réellement ouvert, et « Continuer gratuitement » aussi visible que n'importe quel achat.
+ */
 function PanneauPass(props: PanneauProps) {
   if (props.app.gratuit) return <PanneauGratuit {...props} />;
-  const { config, ouvrir, basculer } = props;
-  const ouvert = paiementOuvert(config.paymentLinks.perApp);
-  const promo = ouvert ? config.promotion : undefined;
+  const { app, ouvrir, basculer } = props;
+  const { closePanel } = useShell();
+  const etatPaiement = useEtatPaiement();
+  // Bouton « payer » seulement si paiement.php vend vraiment le Pass. L'appli n'est présélectionnée sur /pass/
+  // que si le Pass la couvre ; sinon la page laisse choisir.
+  const paiementPret = Boolean(etatPaiement?.ouvert?.pass_app);
+  const cleAchat = etatPaiement?.applis_pass?.[app.key] ? app.key : undefined;
   const membre = lireMembre();
+  const etat = etatAcces({ membre: membre?.prenom, passFin: finPassLocal(app.key) });
+
+  const agir = (offre: Offre) => {
+    switch (offre.action.cible) {
+      case 'cles':
+        return basculer('cles');
+      case 'paiement':
+        return paiementPret ? ouvrir(lienAchatPass(cleAchat)) : undefined;
+      case 'rejoindre':
+        return ouvrir(ADRESSE_RESEAU);
+      case 'dons':
+        return basculer('dons');
+      case 'contact':
+        window.location.href = `mailto:${CONTACT_OFFRES}?subject=${encodeURIComponent('Options et licences Alphabette')}`;
+        return undefined;
+    }
+  };
+
   return (
     <>
-      {membre ? (
-        <div className="ab-panneau">
-          <h4>🎟️ {membre.prenom}, votre accès est offert</h4>
-          <p>Vous êtes inscrit(e) avec un code d’invitation : vous n’avez rien à payer.</p>
-        </div>
-      ) : (
-        <div className="ab-panneau">
-          <h4>🎟️ Vous avez un code d’invitation ?</h4>
-          <p>L’inscription est alors gratuite, pour toutes les applications.</p>
-          <div className="ab-actions-ligne">
-            <button
-              type="button"
-              className="ab-btn ab-btn--accent ab-btn--lg"
-              onClick={() => {
-                window.location.href = lienInscription();
-              }}
-            >
-              M’inscrire avec mon code
+      <div className="ab-panneau" role="status">
+        <h4>🎉 {etat.titre}</h4>
+        <p>{etat.detail}</p>
+        <div className="ab-actions-ligne">
+          <button type="button" className="ab-btn ab-btn--accent ab-btn--lg" onClick={closePanel}>
+            Continuer gratuitement
+          </button>
+          {membre ? (
+            <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => basculer('compte')}>
+              Gérer mon inscription
             </button>
-          </div>
-        </div>
-      )}
-      {!ouvert && (
-        <div className="ab-panneau">
-          <h4>Le paiement en ligne n’est pas encore ouvert</h4>
-          <p>
-            Aujourd’hui, les applications s’utilisent librement. Voici le tarif prévu pour l’abonnement. D’ici là, tu
-            peux soutenir le projet par un don.
-          </p>
-        </div>
-      )}
-      {promo && (
-        <div className="ab-promo">
-          <IconStar width={16} height={16} />
-          <span>
-            {promo.badgeLabel ?? 'Offre en cours'}
-            {promo.discountPercent ? ` — ${promo.discountPercent} %` : ''}
-            {promo.couponCode ? ` avec le code ${promo.couponCode}` : ''}
-          </span>
-        </div>
-      )}
-
-      <div className="ab-offres">
-        <div className="ab-offre">
-          <span className="ab-etiquette">Une application</span>
-          <span className="ab-offre__prix">
-            {euros(config.perAppPerYear)} <small>/ an</small>
-          </span>
-          <ul>
-            <li>L’application de ton choix</li>
-            <li>{config.trialDays} jours d’essai avant de payer</li>
-          </ul>
-          {ouvert && (
-            <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => ouvrir(config.paymentLinks.perApp)}>
-              Abonnement {euros(config.perAppPerYear)}/an
+          ) : (
+            <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => { window.location.href = lienInscription(); }}>
+              J’ai un code d’invitation
             </button>
           )}
-        </div>
-      </div>
-
-      <div className="ab-panneau">
-        <h4>Ce que finance l’abonnement</h4>
-        <p className="ab-note">
-          Les applications, leur hébergement et leurs évolutions, y compris celles qui restent gratuites. Pas de
-          publicité, pas de revente de données.
-        </p>
-      </div>
-
-      <div className="ab-actions-ligne">
-        {!ouvert && (
-          <button type="button" className="ab-btn ab-btn--don ab-btn--lg" onClick={() => basculer('dons')}>
-            ♥ Faire un don
-          </button>
-        )}
-        <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => basculer('sites')}>
-          🧭 Voir les applications
-        </button>
-      </div>
-
-      {ouvert && (
-        <div className="ab-actions-ligne">
-          <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => ouvrir(LIEN_CADEAU)}>
-            🎁 Offrir en cadeau
+          <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => ouvrir(ADRESSE_PASS)}>
+            Gérer mon Pass
           </button>
         </div>
-      )}
+      </div>
 
-      {ouvert && <p className="ab-note">Paiement sécurisé par Stripe. 12 mois, aucun renouvellement automatique.</p>}
+      <ul className="ab-engagements" aria-label="Nos engagements">
+        {ENGAGEMENTS.map((e) => (
+          <li key={e}>
+            <IconCheck width={13} height={13} /> {e}
+          </li>
+        ))}
+      </ul>
+
+      {OFFRES.map((offre) => {
+        const confortFerme = offre.action.cible === 'paiement' && !paiementPret;
+        return (
+          <section key={offre.id} className="ab-offre ab-offre--carte" aria-labelledby={`ab-offre-${offre.id}`} data-offre={offre.id}>
+            <h4 id={`ab-offre-${offre.id}`}>{offre.titre}</h4>
+            <p className="ab-offre__prix">
+              <strong>{offre.prix}</strong>
+              {offre.statut === 'sur-demande' ? ' · sans engagement de votre part' : ''}
+            </p>
+            <p>{offre.resume}</p>
+            <p className="ab-note">{offre.pourQui}</p>
+            <ul>
+              {offre.inclus.map((x) => <li key={x}>{x}</li>)}
+            </ul>
+            <p className="ab-note">
+              <strong>À savoir : </strong>
+              {offre.limites.join(' ')}
+            </p>
+            {confortFerme && (
+              <p className="ab-note" role="note">
+                Le paiement en ligne n’est pas encore ouvert : rien n’est à payer pour l’instant.
+              </p>
+            )}
+            <div className="ab-actions-ligne">
+              <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" disabled={confortFerme} aria-disabled={confortFerme} onClick={() => agir(offre)}>
+                {offre.action.libelle}
+              </button>
+              {offre.id === 'soutien' && (
+                <button type="button" className="ab-btn ab-btn--don ab-btn--lg" onClick={() => basculer('dons')}>
+                  ♥ Faire un don
+                </button>
+              )}
+              {offre.id === 'confort' && paiementPret && (
+                <button type="button" className="ab-btn ab-btn--ghost ab-btn--lg" onClick={() => ouvrir(LIEN_CADEAU)}>
+                  🎁 Offrir en cadeau
+                </button>
+              )}
+            </div>
+            {offre.id === 'options' && (
+              <ul className="ab-licences" aria-label="Licences sur devis">
+                {LICENCES.map((l) => (
+                  <li key={l.id}>
+                    <strong>{l.titre}</strong> — {l.resume}{' '}
+                    <a href={lienDevis(l.id)}>Demander un devis</a>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
     </>
   );
 }
@@ -1040,7 +1114,7 @@ function PanneauPublier() {
         <p>Déposez un fichier .html, une archive .zip ou le lien d’un dépôt GitHub public. Nous lisons le titre et le README pour remplir la fiche à votre place.</p>
         <ul style={{ paddingLeft: '1.2rem', display: 'grid', gap: '0.4rem' }}>
           <li>Après validation, votre appli entre dans le Laboratoire, avec le badge « Pionnier » pour les 50 premières.</li>
-          <li>Avec 10 avis positifs et 75 % d’avis favorables, elle peut passer sur alphabette.fr : abonnement de 15 € par an, dont 10 € pour vous.</li>
+          <li>Avec 10 avis positifs et 75 % d’avis favorables, elle peut passer sur alphabette.fr : abonnement prévu de 15 € par an (10 € pour vous), mais le paiement en ligne n’est pas encore ouvert : rien n’est versé aujourd’hui.</li>
           <li>Votre appli s’exécute isolée du reste d’Alphabette ; elle évolue ensuite avec la communauté, la version d’origine restant archivée.</li>
         </ul>
         <div className="ab-actions-ligne">
@@ -1053,38 +1127,66 @@ function PanneauPublier() {
   );
 }
 
-function PanneauInviter({ app }: PanneauProps) {
+/**
+ * Lien à partager : l'adresse de la page sans paramètre de suivi ni ancre.
+ * Une appli peut imposer une adresse officielle avec <html data-ab-url-partage="https://…">.
+ */
+function lienDePartage(): string {
+  if (typeof location === 'undefined') return 'https://alphabette.fr';
+  const force = typeof document !== 'undefined' ? document.documentElement.dataset.abUrlPartage : '';
+  if (force && /^https:\/\//i.test(force)) return force;
+  return `${location.origin}${location.pathname}`;
+}
+
+/** Panneau « Partager cette appli » (bouton ↗ de la barre 2 et entrée « Inviter un ami »). */
+function PanneauPartager({ app }: PanneauProps) {
   const [copie, setCopie] = useState(false);
-  const lien = typeof location !== 'undefined' ? `${location.origin}${location.pathname}` : 'https://alphabette.fr';
-  const texte = `Je te recommande « ${app.name} » sur Alphabette : ${lien}`;
-  const partager = async () => {
+  const lien = lienDePartage();
+  const message = `Je te recommande « ${app.name} » sur Alphabette`;
+  const texte = `${message} : ${lien}`;
+  const natif = typeof navigator !== 'undefined' && typeof navigator.share === 'function';
+  const partagerNatif = async () => {
     try {
-      if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
-        await navigator.share({ title: app.name, text: `Je te recommande « ${app.name} » sur Alphabette`, url: lien });
-        return;
-      }
+      await navigator.share({ title: app.name, text: message, url: lien });
     } catch {
-      return; // partage annulé par la personne
+      /* partage annulé par la personne */
     }
+  };
+  const copier = async () => {
     try {
-      await navigator.clipboard.writeText(texte);
+      await navigator.clipboard.writeText(lien);
       setCopie(true);
+      setTimeout(() => setCopie(false), 2400);
     } catch {
       setCopie(false);
     }
   };
+  const canaux: Array<[string, string]> = [
+    ['WhatsApp', `https://wa.me/?text=${encodeURIComponent(texte)}`],
+    ['SMS', `sms:?&body=${encodeURIComponent(texte)}`],
+    ['E-mail', `mailto:?subject=${encodeURIComponent(`Alphabette : ${app.name}`)}&body=${encodeURIComponent(texte)}`],
+    ['Facebook', `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(lien)}`],
+  ];
   return (
     <div className="ab-panneau">
       <h4>Faire connaître « {app.name} »</h4>
-      <p>Un message prêt à envoyer, sans compte ni suivi :</p>
-      <p className="ab-note">{texte}</p>
+      <p className="ab-note" style={{ wordBreak: 'break-all' }}>{lien}</p>
       <div className="ab-actions-ligne">
-        <button type="button" className="ab-btn ab-btn--accent ab-btn--lg" onClick={() => void partager()}>
-          {copie ? <IconCheck width={14} height={14} /> : <IconCopy width={14} height={14} />} {copie ? 'Message copié' : 'Partager ou copier'}
+        {natif && (
+          <button type="button" className="ab-btn ab-btn--accent ab-btn--lg" onClick={() => void partagerNatif()}>
+            <IconPartager width={14} height={14} /> Partager…
+          </button>
+        )}
+        <button type="button" className={`ab-btn ${natif ? 'ab-btn--ghost' : 'ab-btn--accent'} ab-btn--lg`} onClick={() => void copier()} aria-live="polite">
+          {copie ? <IconCheck width={14} height={14} /> : <IconCopy width={14} height={14} />} {copie ? 'Lien copié' : 'Copier le lien'}
         </button>
-        <a className="ab-btn ab-btn--ghost ab-btn--lg" href={`mailto:?subject=${encodeURIComponent(`Alphabette : ${app.name}`)}&body=${encodeURIComponent(texte)}`}>
-          Par e-mail
-        </a>
+      </div>
+      <div className="ab-actions-ligne">
+        {canaux.map(([nom, href]) => (
+          <a key={nom} className="ab-btn ab-btn--ghost ab-btn--lg" href={href} target="_blank" rel="noopener noreferrer">
+            {nom}
+          </a>
+        ))}
       </div>
     </div>
   );
@@ -1114,7 +1216,8 @@ export function PanneauShell({ id, ...props }: PanneauProps & { id: ShellPanelId
     case 'publier':
       return <PanneauPublier />;
     case 'inviter':
-      return <PanneauInviter {...props} />;
+    case 'partager':
+      return <PanneauPartager {...props} />;
     default:
       return null;
   }
