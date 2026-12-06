@@ -175,6 +175,7 @@ export function AppHeader({ app, onToggleNav }: AppHeaderProps) {
                 if (!(await sh.installation.installer())) sh.openPanel('installer');
               })}
             {entree('💬', t('Donner mon avis'), sh.donnerAvis)}
+            {entree('🔗', t('Partager cette appli'), () => sh.openPanel('partager'))}
             {sh.noter && entree('★', t('Noter cette appli'), sh.noter)}
             {entree('🚩', t('Signaler un problème / abus'), () => sh.openPanel('signaler'))}
             {entree('🛠️', t('Publier une appli'), () => sh.openPanel('publier'))}
